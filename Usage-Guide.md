@@ -178,12 +178,27 @@ Plain `http://` sources print a warning; a redirect from `https://` to `http://`
 
 ```bash
 chlab cache path               # where it is
-chlab cache ls                 # everything resolved so far: source, version, size
-chlab cache rm 26.3.17         # drop one entry (version or a piece of the source)
-chlab cache clear -y           # drop everything
+chlab cache ls                 # everything resolved: version, source, size, instances using it
+chlab cache rm 26.3.17         # drop matching builds (version or a piece of the source)
 chlab cache rm 92921ad         # a commit build: by the SHA you passed
+chlab cache rm --all           # every build chlab downloaded or unpacked; asks first, -y doesn't
+chlab cache clear              # every build, plus commit lookups and Spark jars
 chlab up -c <url> --force-resolve   # re-download and re-detect for this launch
 ```
+
+What removal touches, and what it never does:
+
+| Removed | Never touched |
+|---|---|
+| packages chlab downloaded and binaries it unpacked | a binary or package you passed by path: it is used in place, never copied in |
+| leftovers of interrupted downloads | Docker images: they live in Docker (`docker image rm` them) |
+| with `clear`: commit lookups and Spark jars | other files in the cache directory, e.g. a shared `CHLAB_CACHE_DIR` |
+| | builds an instance runs on, unless `--in-use` |
+
+A build an instance runs on is mounted into its containers, so the instance could not start
+again without it. chlab names the instance and keeps the build; `chlab rm` the instance first,
+or pass `--in-use` and relaunch it later with `chlab up --recreate`, which downloads the build
+again.
 
 ---
 
