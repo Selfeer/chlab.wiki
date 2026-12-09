@@ -1,8 +1,8 @@
 # chlab
 
-Run any ClickHouse build, immediately: a Docker image, a CI build artifact, a `.deb`, or your
-own binary becomes a named, configured local cluster in seconds. Several builds run side by
-side, so their behaviour can be compared directly.
+Run any ClickHouse build, immediately: a Docker image, a CI build artifact or just its commit
+SHA, a `.deb`, or your own binary becomes a named, configured local cluster in seconds. Several
+builds run side by side, so their behaviour can be compared directly.
 
 Around the cluster, chlab starts what a real deployment talks to: S3 object storage, Iceberg
 REST catalogs, Spark, and a proxy that makes storage slow or unavailable. Reproduction

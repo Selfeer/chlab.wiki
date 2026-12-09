@@ -98,6 +98,7 @@ CHLAB_STATE_DIR=/tmp/scratch chlab up -c docker://clickhouse/clickhouse-server:2
 | `https://…/clickhouse` | a raw binary, downloaded once, same |
 | `./build/programs/clickhouse` | a local binary, used where it is, so it tracks a live build tree |
 | `./pkg.deb`, `./pkg.tgz` | a local package, unpacked into the cache |
+| `0743a3d` or `commit://0743a3d` | the CI build of that Altinity/ClickHouse commit; see [Builds by commit](#builds-by-commit) |
 
 `url://` is an alias for `https://`, and `file://` for a local path. RPM packages are not
 supported.
@@ -106,13 +107,41 @@ supported.
 chlab up -c docker://altinity/clickhouse-server:26.3.60.20002.altinityantalya -n antalya
 chlab up -c https://altinity-build-artifacts.s3.amazonaws.com/PRs/2792/<sha>/<job>/clickhouse-common-static_26.3.17.20001.altinityantalya_amd64.deb -n pr2792
 chlab up -c ~/src/ClickHouse/build/programs/clickhouse -n mybuild
+chlab up -c 0743a3d                                          # the CI build of a commit
 ```
+
+### Builds by commit
+
+A commit SHA, full or at least 7 characters, stands in for the package URL. chlab asks GitHub
+which PR the commit belongs to, then takes the `clickhouse-common-static` `.deb` that PR's CI
+uploaded for it to `altinity-build-artifacts`: from `build_amd_release`, or `build_arm_release`
+on an arm64 host. Commits pushed to a branch outside any PR are found too. From there on it is
+the same as passing that URL: same download, same cache, version probed only in a container.
+
+```bash
+chlab resolve 0743a3d                # shows the package it found, and the version
+chlab up -c 0743a3d                  # the fix: instance named 0743a3d
+chlab up -c 5d2e6b1                  # the base, side by side: instance named 5d2e6b1
+```
+
+- An instance launched from a commit is named after the SHA, not the version: before and after
+  a fix are usually the same version.
+- The lookup uses GitHub's API without a login, which allows 60 requests an hour. Each commit is
+  looked up once and remembered in the cache; `--force-resolve` looks it up again.
+- A bare hex string of 7 to 40 characters is read as a commit, not a file. Write `./0743a3d` for
+  a file with that name.
+- When CI has run on the commit but its build is not uploaded yet, chlab says the build may
+  still be running. Try again once the build job finishes.
+- **PRs from forks are not covered.** Their CI keeps builds as GitHub Actions artifacts, which
+  need a login to download. chlab reports that the PR is from a fork; download the binary with
+  `gh run download` and pass its path.
 
 ### Resolving without launching
 
 ```bash
 chlab resolve docker://clickhouse/clickhouse-server:25.3     # prints what will run, and the version
 chlab resolve https://…/clickhouse.deb --json
+chlab resolve 0743a3d                                        # also prints the package URL
 ```
 
 ### Versions
@@ -162,6 +191,7 @@ chlab up -c <url> --force-resolve   # re-download and re-detect for this launch
 chlab up -c docker://clickhouse/clickhouse-server:24.8          # named 24-8
 chlab up -c docker://altinityinfra/clickhouse-server:1984-26.3.12.20001.altinityantalya
                                                                 # named ch-26-3-12-20001
+chlab up -c 0743a3dd7a10f49edbcc9afdcd2c5b863cc8a5bd             # named 0743a3dd7a
 chlab up -c <build> -n lab                                      # named lab
 ```
 
@@ -772,6 +802,14 @@ Every key is optional, and the values are exactly those of `chlab up`. An unknow
 error, so a typo cannot launch the wrong cluster. `-c` on the command line replaces
 `clickhouse:`, and `--no-compare` drops `compare:`.
 
+`clickhouse:` and `compare:` take commit SHAs too. Quote them: YAML reads `1234567` as a number
+and `0123456` as an octal one, so chlab rejects an unquoted value rather than guess.
+
+```yaml
+clickhouse: "0743a3d"          # the fix
+compare: "5d2e6b1"             # its base
+```
+
 ### Step types
 
 | File | Runs |
@@ -870,6 +908,7 @@ The repository ships `examples/repro/2792-metadata-log`:
 ```bash
 chlab repro run examples/repro/2792-metadata-log
 chlab repro run examples/repro/2792-metadata-log -c <pr build> --compare docker://altinity/clickhouse-server:26.3.60.20002.altinityantalya
+chlab repro run examples/repro/2792-metadata-log -c <fix sha> --compare <base sha>
 ```
 
 ```sql
@@ -955,8 +994,16 @@ chlab up -c https://…/PRs/2588/<sha>/…/clickhouse-common-static_…_amd64.de
 chlab up -c docker://altinity/clickhouse-server:<base tag> -n base --with s3
 ```
 
+Or by commit, without looking up either package:
+
+```bash
+chlab up -c <fix sha> --with s3
+chlab up -c <base sha> --with s3
+```
+
 Or as a reproduction, which does both in one command and lists the differences:
-`chlab repro run repro/2588 -c <pr build> --compare <base build>`.
+`chlab repro run repro/2588 -c <fix sha> --compare <base sha>`. Any build works in either
+place: a commit, a URL, an image.
 
 ### Check replication
 
@@ -1094,4 +1141,5 @@ Each instance gets one block of host ports, all on `127.0.0.1`, stable for its l
 | Keeper nodes | 9 |
 | Instance name | lowercase letters, digits, `-`, `_`; up to 31 characters |
 | S3 user secret | 8 characters or more |
-| Packages | `.deb`, `.tgz`, raw binaries, Docker images; not RPM |
+| Packages | `.deb`, `.tgz`, raw binaries, Docker images, Altinity/ClickHouse commit SHAs; not RPM |
+| Commit lookups | 60 an hour (GitHub's anonymous limit); each commit only once, then cached. Fork PRs not covered |
