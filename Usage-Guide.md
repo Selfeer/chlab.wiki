@@ -132,6 +132,9 @@ chlab up -c 5d2e6b1                  # the base, side by side: instance named 5d
   a file with that name.
 - When CI has run on the commit but its build is not uploaded yet, chlab says the build may
   still be running. Try again once the build job finishes.
+- CI usually builds only the newest commit of a push, so a commit pushed together with later
+  ones has no build of its own. chlab then lists the PR's commits that were built, newest
+  first, with their subjects; a later one contains the change too.
 - **PRs from forks are not covered.** Their CI keeps builds as GitHub Actions artifacts, which
   need a login to download. chlab reports that the PR is from a fork; download the binary with
   `gh run download` and pass its path.
@@ -178,6 +181,7 @@ chlab cache path               # where it is
 chlab cache ls                 # everything resolved so far: source, version, size
 chlab cache rm 26.3.17         # drop one entry (version or a piece of the source)
 chlab cache clear -y           # drop everything
+chlab cache rm 92921ad         # a commit build: by the SHA you passed
 chlab up -c <url> --force-resolve   # re-download and re-detect for this launch
 ```
 
